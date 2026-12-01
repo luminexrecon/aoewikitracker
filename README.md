@@ -3,6 +3,8 @@
 Aplikasi offline untuk melacak progres collection Atlantica Eternal INA.
 Rust + [Slint](https://slint.dev/). Sekarang untuk Windows; Android menyusul.
 
+<img width="1182" height="792" alt="image" src="https://github.com/user-attachments/assets/ec42b5f5-b8e0-4dba-bbb8-26657be8b527" />
+
 ## Memakai
 
 Folder `dist/` berisi dua file yang cukup disalin bersama:
