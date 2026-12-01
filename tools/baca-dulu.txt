@@ -1,6 +1,7 @@
 WIKI TRACKER
 Pelacak collection Atlantica Eternal INA, oleh [CC]AfterMath.
-Untuk Windows 10 dan 11 (64-bit). Tidak memerlukan internet.
+Untuk Windows 10 dan 11. Versi win64 untuk Windows 64-bit (hampir semua PC),
+versi win32 untuk Windows 32-bit (cek di Settings > System > About > System type). Tidak memerlukan internet.
 
 
 MEMASANG

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Makes the ZIP players download: python tools/package.py
 
-Takes the release build (cargo build --release), dist/data.pack (build_pack.py) and the
-player notes. Nothing of the developer's own progress is included.
+Takes the release builds (cargo build --release, and the same with
+--target i686-pc-windows-msvc for 32-bit), dist/data.pack (build_pack.py) and the player notes.
+Makes one ZIP per build. Nothing of the developer's own progress is included.
 """
 import json
 import os
@@ -19,8 +20,16 @@ def stop(message):
     sys.exit(f'ERROR: {message}')
 
 
+BUILDS = [('win64', ROOT / 'target' / 'release' / 'wikitracker.exe'),
+          ('win32', ROOT / 'target' / 'i686-pc-windows-msvc' / 'release' / 'wikitracker.exe')]
+
+
 def main():
-    program = ROOT / 'target' / 'release' / 'wikitracker.exe'
+    for label, program in BUILDS:
+        make(label, program)
+
+
+def make(label, program):
     pack = ROOT / 'dist' / 'data.pack'
     notes = ROOT / 'tools' / 'baca-dulu.txt'
     for file in (program, pack, notes):
@@ -35,7 +44,7 @@ def main():
     version = re.search(r'^version = "([^"]+)"', (ROOT / 'Cargo.toml').read_text(encoding='utf-8'), re.M).group(1)
     with zipfile.ZipFile(pack) as inside:
         data = json.loads(inside.read('pack.json'))['version']
-    out = ROOT / 'dist' / f'WikiTracker-{version}-data-{data}.zip'
+    out = ROOT / 'dist' / f'WikiTracker-{label}-{version}-data-{data}.zip'
     temporary = out.with_name(out.name + '.new')
     with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         archive.write(program, f'{FOLDER}/wikitracker.exe')
