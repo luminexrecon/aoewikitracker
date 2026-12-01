@@ -1,0 +1,713 @@
+import { AboutSlint, Button, CheckBox, ComboBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
+
+export struct SetRow {
+    id: int,
+    rank: int,
+    name: string,
+    tag: string,
+    have: int,
+    total: int,
+    ratio: float,
+    bonus: string,
+    guide: bool,
+    done: bool,
+}
+
+export struct ItemRow {
+    id: int,
+    part: string,
+    source: string,
+    cost: string,
+    note: string,
+    owned: bool,
+    icon: image,
+    has-icon: bool,
+}
+
+// The wiki's colours.
+global Theme {
+    out property <color> bg: #241f1c;
+    out property <color> surface: #2f2a27;
+    out property <color> raised: #3a342f;
+    out property <color> ink: #ece6df;
+    out property <color> soft: #b5aca3;
+    out property <color> line: #433c37;
+    out property <color> gold: #e3c386;
+    out property <color> gold-tint: #46391f;
+    out property <color> green: #b0cca6;
+    out property <color> green-tint: #333d2c;
+    out property <color> red: #eaa99d;
+}
+
+component Label inherits Text {
+    color: Theme.ink;
+    font-size: 14px;
+    vertical-alignment: center;
+}
+
+component Soft inherits Label {
+    color: Theme.soft;
+    font-size: 13px;
+}
+
+component Tag inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.gold;
+    in property <color> back: Theme.gold-tint;
+    height: 20px;
+    width: caption.preferred-width + 16px;
+    border-radius: 10px;
+    background: back;
+    caption := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component Bar inherits Rectangle {
+    in property <float> ratio;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.line;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.ratio, 0, 1);
+        border-radius: 3px;
+        background: root.ratio >= 1 ? Theme.green : Theme.gold;
+    }
+}
+
+// A large tick box, so the same one suits touch screens later.
+component Tick inherits Rectangle {
+    in property <bool> checked;
+    in property <string> label;
+    callback clicked;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border-width: focus.has-focus ? 2px : 1px;
+    border-color: focus.has-focus ? Theme.gold : root.checked ? Theme.green : Theme.soft;
+    background: root.checked ? Theme.green : transparent;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.clicked(); }
+    if root.checked: Path {
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: Theme.bg;
+        stroke-width: 2.5px;
+        MoveTo { x: 3; y: 8; }
+        LineTo { x: 7; y: 12; }
+        LineTo { x: 13; y: 4; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    focus := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Wiki Tracker";
+    icon: @image-url("../assets/window-icon.png");
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 980px;
+    min-height: 560px;
+    background: Theme.bg;
+
+    // Filled by the program.
+    in property <string> failure;
+    in property <string> problem;
+    in property <string> pack-version;
+    in property <string> summary;
+    in property <string> shown;
+    in property <[SetRow]> sets;
+    in property <int> selected: -1;
+    in property <SetRow> current;
+    in property <[string]> effects;
+    in property <[ItemRow]> items;
+    in property <bool> can-up;
+    in property <bool> can-down;
+    in property <bool> own-order;
+    in property <[string]> effect-choices;
+    in property <[string]> class-choices;
+    in-out property <int> effect-index;
+    in-out property <int> class-index;
+    in-out property <bool> hide-done;
+
+    property <bool> about-open;
+
+    // characters
+    in property <[string]> characters;
+    in property <string> character-name;
+    in property <bool> can-delete;
+    in-out property <int> character-index;
+    in-out property <int> dialog; // 0 none, 1 add, 2 rename, 3 delete
+    in-out property <string> dialog-error;
+    callback select-character(int);
+    callback confirm-dialog(string);
+    property <string> typed-name;
+
+    // files
+    in property <string> notice;
+    in property <bool> can-repair;
+    in property <string> choice-title;
+    in property <string> choice-text;
+    in property <string> choice-primary;
+    in property <string> choice-secondary;
+    callback export-progress();
+    callback import-progress();
+    callback import-pack();
+    callback repair-pack();
+    callback confirm-choice(int); // 1 main button, 2 second button
+
+    callback select(int);
+    callback search-changed(string);
+    callback filters-changed();
+    callback toggle-item(int, bool);
+    callback toggle-set(bool);
+    callback move-set(int); // 0 top, 1 up, 2 down
+    callback sort-again();
+    callback reset-order();
+
+    // Scrolls the list so that this row is in view.
+    public function reveal(index: int) {
+        let top = index * 76px;
+        let view = list.visible-height;
+        if (index == 0 || view < 76px) {
+            // The first row, or a list not laid out yet: show the start.
+            list.content-y = 0px;
+        } else if (top < -list.content-y) {
+            list.content-y = -top;
+        } else if (top + 76px > -list.content-y + view) {
+            list.content-y = view - top - 76px;
+        }
+    }
+
+    if root.failure != "": VerticalLayout {
+        alignment: center;
+        padding: 40px;
+        spacing: 12px;
+        Label {
+            text: "Wiki Tracker cannot start";
+            font-size: 22px;
+            horizontal-alignment: center;
+        }
+        Label {
+            text: root.failure;
+            color: Theme.red;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        Soft {
+            text: root.can-repair ? "Choose a good data pack below. Your progress is not touched." : "Your progress is not touched.";
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        if root.can-repair: HorizontalLayout {
+            alignment: center;
+            Button {
+                text: "Import data pack";
+                primary: true;
+                clicked => { root.repair-pack(); }
+            }
+        }
+    }
+
+    VerticalLayout {
+        visible: root.failure == "";
+        padding: 14px;
+        spacing: 10px;
+
+        // character, and moving files in and out
+        HorizontalLayout {
+            spacing: 8px;
+            Soft { text: "Character"; }
+            ComboBox {
+                width: 210px;
+                model: root.characters;
+                current-index <=> root.character-index;
+                accessible-label: "Character";
+                selected => { root.select-character(self.current-index); }
+            }
+            Button {
+                text: "Add character";
+                clicked => {
+                    root.dialog-error = "";
+                    root.typed-name = "";
+                    root.dialog = 1;
+                }
+            }
+            Button {
+                text: "Rename";
+                clicked => {
+                    root.dialog-error = "";
+                    root.typed-name = root.character-name;
+                    root.dialog = 2;
+                }
+            }
+            Button {
+                text: "Delete";
+                enabled: root.can-delete;
+                clicked => {
+                    root.dialog-error = "";
+                    root.dialog = 3;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: "Export progress";
+                clicked => { root.export-progress(); }
+            }
+            Button {
+                text: "Import progress";
+                clicked => { root.import-progress(); }
+            }
+            Button {
+                text: "Import pack";
+                clicked => { root.import-pack(); }
+            }
+        }
+
+        // filters
+        HorizontalLayout {
+            spacing: 10px;
+            LineEdit {
+                placeholder-text: "Search set, item, NPC or material";
+                horizontal-stretch: 1;
+                accessible-label: "Search";
+                edited(text) => { root.search-changed(text); }
+            }
+            Soft { text: "Bonus"; }
+            ComboBox {
+                width: 260px;
+                model: root.effect-choices;
+                current-index <=> root.effect-index;
+                selected => { root.filters-changed(); }
+            }
+            Soft { text: "Class"; }
+            ComboBox {
+                width: 130px;
+                model: root.class-choices;
+                current-index <=> root.class-index;
+                selected => { root.filters-changed(); }
+            }
+            CheckBox {
+                text: "Hide completed";
+                checked <=> root.hide-done;
+                toggled => { root.filters-changed(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+
+            // priority list
+            VerticalLayout {
+                width: 460px;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    Soft {
+                        text: (root.own-order ? "Your priority" : "Default priority") + "  ·  " + root.shown;
+                        horizontal-stretch: 1;
+                    }
+                    if !root.own-order: Button {
+                        text: "Sort again";
+                        clicked => { root.sort-again(); }
+                    }
+                    if root.own-order: Button {
+                        text: "Reset to default";
+                        clicked => { root.reset-order(); }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    clip: true;
+                    list := ListView {
+                        for row in root.sets: Rectangle {
+                            height: 76px;
+                            background: row.id == root.selected ? Theme.gold-tint : area.has-hover ? Theme.raised : transparent;
+                            accessible-role: list-item;
+                            accessible-label: row.name;
+                            accessible-action-default => { root.select(row.id); }
+                            area := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select(row.id); }
+                            }
+                            Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                background: Theme.line;
+                            }
+                            HorizontalLayout {
+                                padding: 8px;
+                                padding-right: 18px;
+                                spacing: 10px;
+                                Soft {
+                                    width: 34px;
+                                    text: row.rank;
+                                    horizontal-alignment: right;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        Label {
+                                            text: row.name;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                        }
+                                        if row.guide: Tag { text: "Guide"; }
+                                        if row.tag != "": Tag {
+                                            text: row.tag;
+                                            tone: Theme.soft;
+                                            back: Theme.line;
+                                        }
+                                        if row.done: Tag {
+                                            text: "Done";
+                                            tone: Theme.green;
+                                            back: Theme.green-tint;
+                                        }
+                                    }
+                                    Soft {
+                                        text: row.bonus;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Bar { ratio: row.ratio; }
+                                        }
+                                        Soft {
+                                            width: 40px;
+                                            height: 14px;
+                                            font-size: 12px;
+                                            text: row.have + "/" + row.total;
+                                            horizontal-alignment: right;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // the chosen set
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line;
+                if root.selected < 0: Soft {
+                    text: "No set matches these filters.";
+                    horizontal-alignment: center;
+                }
+                if root.selected >= 0: VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Label {
+                            text: root.current.name;
+                            font-size: 20px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                        Soft { text: "Priority " + root.current.rank; }
+                    }
+                    for effect in root.effects: Soft { text: effect; color: Theme.gold; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Bar { ratio: root.current.ratio; }
+                        }
+                        Label { text: root.current.have + " of " + root.current.total; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button {
+                            text: "Move to top";
+                            enabled: root.can-up;
+                            clicked => { root.move-set(0); }
+                        }
+                        Button {
+                            text: "Move up";
+                            enabled: root.can-up;
+                            clicked => { root.move-set(1); }
+                        }
+                        Button {
+                            text: "Move down";
+                            enabled: root.can-down;
+                            clicked => { root.move-set(2); }
+                        }
+                        Button {
+                            text: root.current.done ? "Clear all" : "Tick all";
+                            clicked => { root.toggle-set(!root.current.done); }
+                        }
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-right: 14px;
+                            spacing: 6px;
+                            alignment: start;
+                            for item in root.items: Rectangle {
+                                background: item.owned ? Theme.green-tint : Theme.bg;
+                                border-radius: 8px;
+                                HorizontalLayout {
+                                    padding: 10px;
+                                    spacing: 12px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Tick {
+                                            checked: item.owned;
+                                            label: item.part;
+                                            clicked => { root.toggle-item(item.id, !item.owned); }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 40px;
+                                            height: 40px;
+                                            border-radius: 4px;
+                                            border-width: item.has-icon ? 0px : 1px;
+                                            border-color: Theme.line;
+                                            if item.has-icon: Image {
+                                                source: item.icon;
+                                                image-fit: contain;
+                                            }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 3;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Label {
+                                            text: item.part;
+                                            wrap: word-wrap;
+                                        }
+                                        if item.note != "": Soft {
+                                            text: item.note;
+                                            wrap: word-wrap;
+                                            font-size: 12px;
+                                        }
+                                    }
+                                    Soft {
+                                        width: 150px;
+                                        text: item.source;
+                                        wrap: word-wrap;
+                                    }
+                                    Soft {
+                                        width: 170px;
+                                        text: item.cost;
+                                        wrap: word-wrap;
+                                        color: Theme.ink;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 12px;
+            Soft {
+                text: root.problem != "" ? root.problem : root.notice != "" ? root.notice : root.summary;
+                color: root.problem != "" ? Theme.red : root.notice != "" ? Theme.green : Theme.soft;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Soft { text: "Data " + root.pack-version; }
+            Button {
+                text: "About";
+                clicked => { root.about-open = true; }
+            }
+        }
+    }
+
+    // Add, rename or delete a character. Only the buttons close it.
+    if root.dialog >= 1 && root.dialog <= 3: Rectangle {
+        background: #000000b0;
+        TouchArea {}
+        FocusScope {
+            capture-key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.dialog = 0;
+                    return accept;
+                }
+                reject
+            }
+            Rectangle {
+                width: 420px;
+                height: card.preferred-height;
+                background: Theme.surface;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line;
+                card := VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Label {
+                        text: root.dialog == 1 ? "Add a character" : root.dialog == 2 ? "Rename character" : "Delete " + root.character-name + "?";
+                        font-size: 18px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    if root.dialog != 3: LineEdit {
+                        text: root.dialog == 2 ? root.character-name : "";
+                        placeholder-text: "Character name";
+                        accessible-label: "Character name";
+                        init => { self.focus(); }
+                        edited => { root.dialog-error = ""; }
+                        accepted(text) => { root.confirm-dialog(text); }
+                        changed text => { root.typed-name = self.text; }
+                    }
+                    if root.dialog == 3: Soft {
+                        text: "Its ticked items and priority order are removed. This cannot be undone.";
+                        wrap: word-wrap;
+                    }
+                    if root.dialog-error != "": Soft {
+                        text: root.dialog-error;
+                        color: Theme.red;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        Button {
+                            text: "Cancel";
+                            clicked => { root.dialog = 0; }
+                        }
+                        Button {
+                            text: root.dialog == 1 ? "Add" : root.dialog == 2 ? "Save" : "Delete character";
+                            primary: root.dialog != 3;
+                            clicked => { root.confirm-dialog(root.typed-name); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // A question about a file: export, import progress or a data pack.
+    if root.dialog >= 4: Rectangle {
+        background: #000000b0;
+        TouchArea {}
+        FocusScope {
+            init => { self.focus(); }
+            capture-key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.dialog = 0;
+                    return accept;
+                }
+                reject
+            }
+            Rectangle {
+                width: 500px;
+                height: question.preferred-height;
+                background: Theme.surface;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line;
+                question := VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+                    Label {
+                        text: root.choice-title;
+                        font-size: 18px;
+                        font-weight: 600;
+                    }
+                    Soft {
+                        width: 460px;
+                        text: root.choice-text;
+                        wrap: word-wrap;
+                        color: Theme.ink;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        spacing: 8px;
+                        Button {
+                            text: "Cancel";
+                            clicked => { root.dialog = 0; }
+                        }
+                        if root.choice-secondary != "": Button {
+                            text: root.choice-secondary;
+                            clicked => { root.confirm-choice(2); }
+                        }
+                        Button {
+                            text: root.choice-primary;
+                            primary: true;
+                            clicked => { root.confirm-choice(1); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Covers the window; a click outside the card closes it.
+    if root.about-open: Rectangle {
+        background: #000000b0;
+        TouchArea { clicked => { root.about-open = false; } }
+        Rectangle {
+            width: 440px;
+            height: 330px;
+            background: Theme.surface;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.line;
+            TouchArea {}
+            VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Label {
+                    text: "Wiki Tracker";
+                    font-size: 20px;
+                    horizontal-alignment: center;
+                }
+                Soft {
+                    text: "Collection tracker for Atlantica Eternal INA, by [CC]AfterMath.";
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                AboutSlint {}
+                Button {
+                    text: "Close";
+                    clicked => { root.about-open = false; }
+                }
+            }
+        }
+    }
+}

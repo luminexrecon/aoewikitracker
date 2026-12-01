@@ -1,0 +1,37 @@
+WIKI TRACKER
+Pelacak collection Atlantica Eternal INA, oleh [CC]AfterMath.
+Untuk Windows 10 dan 11 (64-bit). Tidak memerlukan internet.
+
+
+MEMASANG
+1. Ekstrak seluruh isi ZIP ke folder milik Anda, misalnya di Documents.
+   Jangan dijalankan dari dalam ZIP, dan jangan ditaruh di Program Files.
+2. Klik dua kali wikitracker.exe.
+3. Kalau muncul "Windows protected your PC": klik "More info", lalu "Run anyway".
+   Peringatan ini muncul karena aplikasi belum memiliki tanda tangan digital.
+   Lakukan hanya kalau file ini Anda dapat langsung dari [CC]AfterMath.
+
+File data.pack harus tetap berada di folder yang sama dengan wikitracker.exe.
+
+
+MEMAKAI
+- Character: satu profil untuk tiap karakter, boleh dari akun mana saja.
+  Tombol Add character, Rename, dan Delete ada di bagian atas.
+- Centang item yang sudah Anda punya. Total bonus muncul di bagian bawah.
+- Urutan prioritas: pilih set, lalu Move to top, Move up, atau Move down.
+  Reset to default mengembalikan urutan bawaan.
+  Sort again mengurutkan ulang setelah Anda mencentang item.
+- Bonus dan Class: menentukan bonus yang dipakai untuk mengurutkan.
+
+
+MEMINDAHKAN ATAU MENCADANGKAN PROGRES
+- Export progress menyimpan karakter Anda ke satu file.
+- Import progress memasukkannya kembali, misalnya di komputer lain.
+Progres tersimpan di %APPDATA%\wikitracker, terpisah dari folder aplikasi.
+
+
+MEMPERBARUI
+- Data collection: tekan Import pack lalu pilih data.pack yang baru,
+  atau timpa file data.pack saat aplikasi ditutup.
+- Aplikasi: tutup aplikasi, lalu timpa wikitracker.exe.
+Progres Anda tidak ikut tertimpa.

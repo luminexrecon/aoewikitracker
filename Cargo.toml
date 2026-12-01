@@ -1,0 +1,34 @@
+[package]
+name = "wikitracker"
+version = "0.1.0"
+edition = "2024"
+description = "Offline collection tracker for Atlantica Eternal INA (prototype)"
+publish = false
+
+[features]
+# Draws with the graphics card instead of the processor; only for comparing memory use.
+gpu = ["slint/renderer-femtovg"]
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "raw-window-handle-06"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+# The system's own "open" and "save" windows.
+rfd = { version = "0.18", default-features = false }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+# Puts the icon and the name into the .exe on Windows.
+winresource = "0.1"
+
+[dev-dependencies]
+i-slint-backend-testing = "=1.19.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
