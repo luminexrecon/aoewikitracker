@@ -7,12 +7,23 @@ Rust + [Slint](https://slint.dev/). Sekarang untuk Windows; Android menyusul.
 
 ## Memakai
 
-Folder `dist/` berisi dua file yang cukup disalin bersama:
+Unduh ZIP yang sesuai dengan Windows Anda, lalu ekstrak ke folder milik Anda (bukan `Program Files`):
+
+| ZIP | Untuk |
+|---|---|
+| `WikiTracker-win64-...zip` | Windows 10/11 64-bit (hampir semua PC) |
+| `WikiTracker-win32-...zip` | Windows 10 32-bit |
+
+Cek jenis Windows di Settings > System > About > System type. Isi tiap ZIP sama:
 
 | File | Isi | Cara update |
 |---|---|---|
 | `wikitracker.exe` | aplikasi | timpa file ini |
 | `data.pack` | data collection dan ikon | timpa file ini |
+| `Baca dulu.txt` | petunjuk untuk pemain | |
+
+Windows bisa memperingatkan "Windows protected your PC" karena aplikasi belum bertanda tangan
+digital: klik **More info**, lalu **Run anyway**. Windows 7 dan 8 tidak didukung.
 
 Progres pemain disimpan di `%APPDATA%\wikitracker\progress.json`, jadi tidak ikut tertimpa.
 Kalau file itu rusak, aplikasi menyimpannya sebagai `progress.unreadable-N.json` dan mulai kosong.
@@ -73,12 +84,13 @@ karena ID berubah dan progres pemain tidak cocok lagi.
 
 ```
 python tools/make_icon.py     # hanya kalau logo wiki berubah; butuh Pillow
-python tools/package.py       # setelah cargo build --release dan build_pack.py
+python tools/package.py       # setelah kedua cargo build (lihat bawah) dan build_pack.py
 ```
 
 `make_icon.py` menggambar ikon dari lapisan logo wiki (versi diam). Ukuran kecil tanpa tulisan
-keliling karena tidak terbaca. `package.py` membuat `dist/WikiTracker-<versi>.zip` berisi aplikasi,
-`data.pack`, dan petunjuk untuk pemain (`tools/baca-dulu.txt`).
+keliling karena tidak terbaca. `package.py` membuat dua ZIP, `dist/WikiTracker-win64-<versi>-data-<data>.zip`
+dan `dist/WikiTracker-win32-<versi>-data-<data>.zip`, masing-masing berisi aplikasi, `data.pack`, dan
+petunjuk untuk pemain (`tools/baca-dulu.txt`). Skrip berhenti kalau salah satu build lebih tua dari kodenya.
 
 ## Membangun aplikasi
 
@@ -86,9 +98,14 @@ Perlu Rust dan C++ build tools Visual Studio.
 
 ```
 cargo test --release
-cargo build --release
-copy target\release\wikitracker.exe dist\
+cargo build --release                                  # 64-bit
+rustup target add i686-pc-windows-msvc                 # sekali saja
+cargo build --release --target i686-pc-windows-msvc    # 32-bit
 ```
+
+Hasilnya `target\release\wikitracker.exe` (64-bit) dan
+`target\i686-pc-windows-msvc\release\wikitracker.exe` (32-bit). Kalau kompilasi berhenti dengan
+"alloc error", memori habis: ulangi dengan `-j 2`.
 
 Untuk pengujian, `WIKITRACKER_DATA_DIR` dan `WIKITRACKER_PACK` mengganti lokasi progres dan pack.
 
@@ -106,6 +123,10 @@ Untuk pengujian, `WIKITRACKER_DATA_DIR` dan `WIKITRACKER_PACK` mengganti lokasi 
 ## Belum ada
 
 Tanda tangan digital dan Android.
+
+## Lisensi
+
+Kode aplikasi: MIT (lihat `LICENSE`).
 
 ## Lisensi Slint
 
